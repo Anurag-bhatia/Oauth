@@ -13,8 +13,9 @@
   --t4: #9f1239;
 }
 
+/* Dark: follow the system unless the user picked light; or when the user picked dark */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #121211;
     --panel: #1b1b19;
     --ink: #ecebe6;
@@ -26,6 +27,25 @@
     --t3: #fb923c;
     --t4: #fb7185;
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: #121211;
+  --panel: #1b1b19;
+  --ink: #ecebe6;
+  --muted: #9c9a92;
+  --line: #2d2c29;
+  --accent: #7b9bff;
+  --t1: #4ade80;
+  --t2: #fbbf24;
+  --t3: #fb923c;
+  --t4: #fb7185;
+}
+
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; }
 }
 
 @theme inline {

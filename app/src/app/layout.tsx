@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { ThemeToggle, themeInitScript } from "@/components/theme-toggle";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -21,16 +22,20 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans">
         <header className="no-print border-b border-line">
           <div className="mx-auto max-w-5xl px-4 h-14 flex items-center justify-between">
             <Link href="/" className="font-semibold tracking-tight">
-              Clearance<span className="text-muted font-normal"> / OAuth readiness</span>
+              Clearance<span className="hidden sm:inline text-muted font-normal"> / OAuth readiness</span>
             </Link>
-            <nav className="flex gap-5 text-sm text-muted">
+            <nav className="flex items-center gap-5 text-sm text-muted">
               <Link href="/" className="hover:text-ink">Library</Link>
               <Link href="/method" className="hover:text-ink">How it works</Link>
+              <ThemeToggle />
             </nav>
           </div>
         </header>
