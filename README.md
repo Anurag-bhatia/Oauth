@@ -13,13 +13,15 @@ the provider, what will block you, and which steps an agent can do for you. Ever
 ```bash
 cd app
 npm install
-cp .env.example .env.local   # add ANTHROPIC_API_KEY
+cp .env.example .env.local   # add a free GEMINI_API_KEY (or ANTHROPIC_API_KEY)
 npm run dev                   # http://localhost:3000
 ```
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | for live generation | Research agent and guide composer |
+| `GEMINI_API_KEY` | one of these two, for live generation | **Free** option ([get a key](https://aistudio.google.com/apikey)). Used first if set |
+| `GEMINI_MODEL` | no | Defaults to `gemini-3.8-flash` |
+| `ANTHROPIC_API_KEY` | one of these two, for live generation | Claude with server-side web search (paid, stronger research) |
 | `GUIDE_MODEL` | no | Defaults to `claude-opus-5-5` |
 | `BLOB_READ_WRITE_TOKEN` | on Vercel | Persists generated guides. Without it, guides save to `app/.data/` |
 
@@ -61,7 +63,11 @@ Writing OAuth code is the easy part. The pain is what developers can't see comin
    uses to test console login walls, authorize-endpoint behavior with fake client IDs, and OIDC discovery documents.
    These results back the "Tested" tags.
 3. **Composer:** structured outputs (Zod schema) turn the notes into a guide. The evidence tags must match what the notes support.
-4. Progress streams to the browser as NDJSON (searches, pages read, probes, agent notes). The guide is saved and the user is redirected to its URL.
+4. **Free path (Gemini):** Google Search grounding isn't free on current Gemini models, so the Gemini agent has no
+   search engine. It researches with its own `fetch_page` tool, starting from official URLs it knows or the provider
+   homepage and following the docs links each page returns. Free-tier rate limits are handled with backoff. Expect thinner
+   research than the Claude path for obscure apps. Note that Google may use free-tier data to improve its products.
+5. Progress streams to the browser as NDJSON (searches, pages read, probes, agent notes). The guide is saved and the user is redirected to its URL.
 
 Code: `app/src/lib/agent.ts` (agent), `app/src/lib/schema.ts` (guide schema), `app/src/data/guides/*` (curated guides).
 

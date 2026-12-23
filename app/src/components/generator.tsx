@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { AgentEvent } from "@/lib/agent";
+import type { AgentEvent } from "@/lib/agent-core";
 
 type Phase = 0 | 1 | 2; // research, probe, write
 const PHASES = [
