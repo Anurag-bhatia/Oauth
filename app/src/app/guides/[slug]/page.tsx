@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DifficultyMeter, EvidenceLegend, EvidenceTag } from "@/components/badges";
 import { Checklist } from "@/components/checklist";
+import { SectionTabs } from "@/components/section-tabs";
 import { ShareButtons } from "@/components/share-buttons";
 import { TIER_LABEL } from "@/lib/schema";
 import { getGuide } from "@/lib/store";
@@ -98,14 +99,7 @@ async function GuideBody({ params }: { params: Promise<{ slug: string }> }) {
         </div>
       </header>
 
-      {/* In-page navigation */}
-      <nav className="no-print sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
-        <div className="mx-auto max-w-3xl px-4 flex gap-5 overflow-x-auto text-sm">
-          {NAV.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="py-3 shrink-0 text-muted hover:text-ink">{label}</a>
-          ))}
-        </div>
-      </nav>
+      <SectionTabs tabs={NAV} />
 
       <div className="mx-auto max-w-3xl px-4 py-10 space-y-14">
         <Section id="paths" title="Find your path" intro="Difficulty depends on what your agent needs access to. Pick the closest match.">
