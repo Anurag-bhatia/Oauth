@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
             <nav className="flex gap-5 text-sm text-muted">
               <Link href="/" className="hover:text-ink">Library</Link>
-              <Link href="/method" className="hover:text-ink">Method &amp; evidence</Link>
+              <Link href="/method" className="hover:text-ink">How it works</Link>
             </nav>
           </div>
         </header>

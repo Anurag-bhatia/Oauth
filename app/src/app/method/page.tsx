@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EvidenceLegend, TierBadge } from "@/components/badges";
+import { DifficultyMeter, EvidenceLegend } from "@/components/badges";
 import { curated } from "@/data/library";
 import { TIER_LABEL, type Tier } from "@/lib/schema";
 
@@ -44,7 +44,7 @@ Connections          ← each end user grants access; one token per user, issued
         <ul className="space-y-2 text-sm">
           {([1, 2, 3, 4] as Tier[]).map((t) => (
             <li key={t} className="flex items-center gap-3">
-              <TierBadge tier={t} compact />
+              <DifficultyMeter tier={t} label={false} />
               <span>{TIER_LABEL[t]}</span>
               <span className="text-muted">
                 {

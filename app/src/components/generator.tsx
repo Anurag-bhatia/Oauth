@@ -4,16 +4,22 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent";
 
-type Line = { icon: string; text: string; sub?: string };
+type Phase = 0 | 1 | 2; // research, probe, write
+const PHASES = [
+  { title: "Reading official docs", hint: "Developer portal, review policies, limits" },
+  { title: "Testing endpoints", hint: "Login walls, authorize endpoint, discovery docs" },
+  { title: "Writing the guide", hint: "Tagging every claim with its evidence" },
+];
 
-function toLine(e: AgentEvent): Line | null {
+type LogLine = { text: string; sub?: string };
+
+function describe(e: AgentEvent): LogLine | null {
   switch (e.type) {
-    case "status": return { icon: "▸", text: e.message };
-    case "search": return { icon: "🔎", text: `Searching: ${e.query}` };
-    case "fetch": return { icon: "📄", text: "Reading", sub: e.url };
-    case "probe": return { icon: "🧪", text: `Probed ${e.url}`, sub: e.result };
-    case "note": return { icon: "💭", text: e.message };
-    case "error": return { icon: "⚠️", text: e.message };
+    case "search": return { text: `Searched “${e.query}”` };
+    case "fetch": return { text: "Read page", sub: e.url };
+    case "probe": return { text: `Probed ${e.url}`, sub: e.result };
+    case "note": return { text: e.message };
+    case "status": return { text: e.message };
     default: return null;
   }
 }
@@ -21,18 +27,30 @@ function toLine(e: AgentEvent): Line | null {
 export function Generator({ initialQuery = "", autoStart = false }: { initialQuery?: string; autoStart?: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
-  const [running, setRunning] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [state, setState] = useState<"idle" | "running" | "error" | "done">("idle");
+  const [phase, setPhase] = useState<Phase>(0);
+  const [counts, setCounts] = useState({ searches: 0, pages: 0, probes: 0 });
+  const [latest, setLatest] = useState("");
+  const [log, setLog] = useState<LogLine[]>([]);
+  const [error, setError] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const started = useRef(false);
 
   async function run(q: string) {
-    if (!q.trim() || running) return;
-    setRunning(true);
-    setLines([]);
+    if (!q.trim() || state === "running") return;
+    setState("running");
+    setPhase(0);
+    setCounts({ searches: 0, pages: 0, probes: 0 });
+    setLatest("Starting research…");
+    setLog([]);
+    setError("");
     setElapsed(0);
     const t0 = Date.now();
     const timer = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
+    const fail = (msg: string) => {
+      setError(msg);
+      setState("error");
+    };
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
@@ -41,8 +59,7 @@ export function Generator({ initialQuery = "", autoStart = false }: { initialQue
       });
       if (!res.ok || !res.body) {
         const err = await res.json().catch(() => ({ error: res.statusText }));
-        setLines([{ icon: "⚠️", text: err.error ?? "Request failed" }]);
-        return;
+        return fail(err.error ?? "Request failed");
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -57,19 +74,30 @@ export function Generator({ initialQuery = "", autoStart = false }: { initialQue
           if (!part.trim()) continue;
           const e = JSON.parse(part) as AgentEvent;
           if (e.type === "done") {
-            setLines((l) => [...l, { icon: "✅", text: "Guide ready. Opening…" }]);
+            setState("done");
             router.push(`/guides/${e.slug}`);
             return;
           }
-          const line = toLine(e);
-          if (line) setLines((l) => [...l, line]);
+          if (e.type === "error") return fail(e.message);
+          if (e.type === "search") setCounts((c) => ({ ...c, searches: c.searches + 1 }));
+          if (e.type === "fetch") setCounts((c) => ({ ...c, pages: c.pages + 1 }));
+          if (e.type === "probe") {
+            setCounts((c) => ({ ...c, probes: c.probes + 1 }));
+            setPhase((p) => (p < 1 ? 1 : p));
+          }
+          if (e.type === "status" && e.message.startsWith("Writing")) setPhase(2);
+          const line = describe(e);
+          if (line) {
+            setLatest(line.text);
+            setLog((l) => [...l, line]);
+          }
         }
       }
+      fail("The connection closed before the guide was ready.");
     } catch (e) {
-      setLines((l) => [...l, { icon: "⚠️", text: (e as Error).message }]);
+      fail((e as Error).message);
     } finally {
       clearInterval(timer);
-      setRunning(false);
     }
   }
 
@@ -81,43 +109,85 @@ export function Generator({ initialQuery = "", autoStart = false }: { initialQue
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <div>
+  if (state === "idle") {
+    return (
       <form
         onSubmit={(e) => {
           e.preventDefault();
           run(query);
         }}
-        className="flex gap-2"
+        className="flex flex-col sm:flex-row gap-2"
       >
         <input
+          autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="App name or website, e.g. Zoom, xero.com, Strava"
-          className="flex-1 min-w-0 rounded-lg border border-line bg-panel px-4 py-3 outline-none focus:border-accent"
-          disabled={running}
+          placeholder="App name or website, e.g. Zoom or xero.com"
+          className="flex-1 min-w-0 rounded-xl border border-line bg-panel px-4 py-3 outline-none focus:border-accent"
         />
-        <button
-          type="submit"
-          disabled={running || !query.trim()}
-          className="rounded-lg bg-ink text-bg px-5 py-3 font-medium disabled:opacity-50 whitespace-nowrap"
-        >
-          {running ? `Researching… ${elapsed}s` : "Generate guide"}
+        <button type="submit" disabled={!query.trim()} className="rounded-xl bg-ink text-bg px-5 py-3 font-medium disabled:opacity-40">
+          Generate guide
         </button>
       </form>
-      {lines.length > 0 && (
-        <ol className="mt-4 rounded-lg border border-line bg-panel p-4 space-y-2 text-sm max-h-96 overflow-y-auto">
-          {lines.map((l, i) => (
-            <li key={i} className="flex gap-2">
-              <span className="shrink-0">{l.icon}</span>
-              <span className="min-w-0">
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-line bg-panel p-5 space-y-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="font-medium truncate">{query}</div>
+          <div className="text-xs font-mono text-muted shrink-0">{elapsed}s · usually 1–3 min</div>
+        </div>
+
+        <ol className="space-y-3">
+          {PHASES.map((p, i) => {
+            const status = state === "error" && i === phase ? "error" : i < phase || state === "done" ? "done" : i === phase ? "active" : "todo";
+            return (
+              <li key={p.title} className="flex gap-3">
+                <span
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                    status === "done" ? "bg-t1 text-white" : status === "active" ? "border-2 border-accent text-accent" : status === "error" ? "bg-t4 text-white" : "border border-line text-muted"
+                  }`}
+                >
+                  {status === "done" ? "✓" : status === "error" ? "!" : i + 1}
+                </span>
+                <div className="min-w-0">
+                  <div className={status === "todo" ? "text-muted" : "font-medium"}>{p.title}</div>
+                  <div className="text-xs text-muted">
+                    {i === 0 && (counts.searches || counts.pages) ? `${counts.searches} searches · ${counts.pages} pages read` : i === 1 && counts.probes ? `${counts.probes} probes run` : p.hint}
+                  </div>
+                  {status === "active" && state === "running" && (
+                    <div className="mt-1 text-xs text-accent truncate animate-pulse">{latest}</div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        {state === "error" && (
+          <div className="rounded-lg bg-t4/10 p-3 text-sm space-y-2">
+            <div className="text-t4">{error}</div>
+            <button onClick={() => run(query)} className="rounded-lg bg-ink text-bg px-4 py-2 text-sm font-medium">
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
+
+      {log.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted hover:text-ink">Show agent activity ({log.length})</summary>
+          <ol className="mt-2 space-y-1.5 rounded-xl border border-line bg-panel p-4 max-h-80 overflow-y-auto">
+            {log.map((l, i) => (
+              <li key={i}>
                 {l.text}
                 {l.sub && <span className="block font-mono text-xs text-muted break-all">{l.sub}</span>}
-              </span>
-            </li>
-          ))}
-          {running && <li className="text-muted animate-pulse">… the agent is working (usually 1–3 minutes)</li>}
-        </ol>
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
     </div>
   );

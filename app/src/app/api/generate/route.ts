@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const query = typeof body?.query === "string" ? body.query.trim().slice(0, 200) : "";
   if (!query) return Response.json({ error: "Enter an app name or website" }, { status: 400 });
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-    return Response.json({ error: "Server is missing ANTHROPIC_API_KEY" }, { status: 500 });
+    return Response.json({ error: "Live generation isn't set up on this server yet (no Anthropic API key). The verified guides still work." }, { status: 500 });
   }
 
   const encoder = new TextEncoder();
