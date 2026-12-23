@@ -65,7 +65,7 @@ Writing OAuth code is the easy part. The pain is what developers can't see comin
 3. **Composer:** structured outputs (Zod schema) turn the notes into a guide. The evidence tags must match what the notes support.
 4. **Free path (Gemini):** Google Search grounding isn't free on current Gemini models, so the Gemini agent has no
    search engine. It researches with its own `fetch_page` tool, starting from official URLs it knows or the provider
-   homepage and following the docs links each page returns. Free-tier rate limits are handled with backoff. Expect thinner
+   homepage and following the docs links each page returns. Free quotas are small (about 20 requests/day per model per project, and a guide uses roughly 8–12), so calls fail over across models and across multiple comma-separated keys in `GEMINI_API_KEY`. A test run for Zoom read about 30 official pages, ran 4 probes, and finished in about 4 minutes. Expect thinner
    research than the Claude path for obscure apps. Note that Google may use free-tier data to improve its products.
 5. Progress streams to the browser as NDJSON (searches, pages read, probes, agent notes). The guide is saved and the user is redirected to its URL.
 

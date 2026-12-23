@@ -20,7 +20,16 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      const emit = (e: AgentEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
+      // If the viewer disconnects, keep researching and save the guide anyway; just stop streaming.
+      let open = true;
+      const emit = (e: AgentEvent) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
+        } catch {
+          open = false;
+        }
+      };
       try {
         const guide = useGemini ? await generateGuideGemini(query, emit) : await generateGuide(query, emit);
         await saveGuide(guide);
@@ -29,7 +38,7 @@ export async function POST(request: Request) {
         console.error("[generate]", e);
         emit({ type: "error", message: (e as Error).message || "Generation failed" });
       } finally {
-        controller.close();
+        if (open) controller.close();
       }
     },
   });
